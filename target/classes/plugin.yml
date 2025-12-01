@@ -1,0 +1,8 @@
+name: UniversalTracker
+version: 1.0
+main: me.abdulkadir.UniversalTracker
+api-version: 1.21
+commands:
+  pusulaal:
+    description: Ozel takip pusulasini verir.
+    usage: /pusulaal
