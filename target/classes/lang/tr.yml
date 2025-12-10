@@ -1,0 +1,34 @@
+messages:
+  # Compass Name & Lore
+  item-name: "&6Takip Pusulası"
+  item-lore: "&7Menüyü açmak için sağ tıkla"
+  
+  compass-given: "&aÖzel Takip Pusulası verildi!"
+  cannot-drop: "&cTakip sırasında özel pusulayı yere atamazsın!"
+  tracking-stopped: "&cTakip durduruldu."
+  list-refreshed: "&aListe yenilendi."
+  target-set: "&aHedef ayarlandı: &e"
+  actionbar-target-found: "&6Hedef: &e%player% &6| &b%dimension%"
+  actionbar-no-target: "&7Kimseyi takip etmiyorsun."
+  actionbar-offline: "&cHedef Çevrimdışı!"
+  no-permission: "&cBuna yetkiniz yok!"
+  
+  gui:
+    menu-title: "&1Hedef Seçimi"
+    stop-tracking: "&cTakibi Bırak"
+    refresh: "&bListeyi Yenile"
+    settings: "&6Ayarlar"
+    next-page: "&eSonraki »"
+    prev-page: "&e« Önceki"
+    track-lore: "&aTakip Et"
+    back: "&e« Geri Dön"
+
+  settings:
+    particles-on: "&aAÇIK"
+    particles-off: "&cKAPALI"
+    particles-title: "&fPartiküller: "
+    autocompass-on: "&aAÇIK"
+    autocompass-off: "&cKAPALI"
+    autocompass-title: "&fOto-Pusula: "
+    language-title: "&fDil: "
+    language-name: "&aTürkçe"

@@ -1,0 +1,8 @@
+# Universal Tracker v3.0 - Configuration
+# Language Options: 'en' or 'tr'
+language: en
+
+settings:
+  crafting-material: IRON_NUGGET
+  auto-compass: true
+  default-particles: true

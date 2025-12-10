@@ -1,8 +1,21 @@
 name: UniversalTracker
-version: 1.0
+version: 3.0
 main: me.abdulkadir.UniversalTracker
 api-version: 1.21
+authors: [Abdulkadir]
+description: Advanced Manhunt Tracker with Multi-Language GUI.
+
 commands:
   pusulaal:
     description: Ozel takip pusulasini verir.
     usage: /pusulaal
+    permission: universaltracker.use
+    aliases: [tracker, gettracker]  # YENİ: İngilizce komutlar buraya eklendi!
+
+permissions:
+  universaltracker.use:
+    description: Allows using the get compass command.
+    default: op
+  universaltracker.admin:
+    description: Allows access to admin settings.
+    default: op

@@ -1,0 +1,34 @@
+messages:
+  # Compass Name & Lore
+  item-name: "&6Tracker Compass"
+  item-lore: "&7Right click to open menu"
+  
+  compass-given: "&aSpecial Tracker Compass given!"
+  cannot-drop: "&cYou cannot drop the special tracker compass while tracking!"
+  tracking-stopped: "&cTracking stopped."
+  list-refreshed: "&aList refreshed."
+  target-set: "&aTarget set: &e"
+  actionbar-target-found: "&6Target: &e%player% &6| &b%dimension%"
+  actionbar-no-target: "&7You are not tracking anyone."
+  actionbar-offline: "&cTarget is Offline!"
+  no-permission: "&cYou don't have permission!"
+  
+  gui:
+    menu-title: "&1Target Selector"
+    stop-tracking: "&cStop Tracking"
+    refresh: "&bRefresh List"
+    settings: "&6Settings"
+    next-page: "&eNext »"
+    prev-page: "&e« Previous"
+    track-lore: "&aClick to Track"
+    back: "&e« Go Back"
+    
+  settings:
+    particles-on: "&aON"
+    particles-off: "&cOFF"
+    particles-title: "&fParticles: "
+    autocompass-on: "&aON"
+    autocompass-off: "&cOFF"
+    autocompass-title: "&fAuto-Compass: "
+    language-title: "&fLanguage: "
+    language-name: "&aEnglish"

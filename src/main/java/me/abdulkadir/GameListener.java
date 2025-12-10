@@ -17,7 +17,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.persistence.PersistentDataType; // Yeni
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
@@ -31,24 +30,11 @@ public class GameListener implements Listener {
         this.plugin = plugin;
     }
 
-    // --- YARDIMCI METOD: BU BİZİM PUSULA MI? ---
-    private boolean isTrackerCompass(ItemStack item) {
-        if (item == null || item.getType() != Material.COMPASS) return false;
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return false;
-        
-        // Mührü kontrol et
-        return meta.getPersistentDataContainer().has(UniversalTracker.TRACKER_KEY, PersistentDataType.BYTE);
-    }
-
-    // --- OLAYLAR ---
-    
     @EventHandler
     public void onItemDrop(PlayerDropItemEvent event) {
-        // Sadece Bizim Pusulayı ve Takip Sırasında Atmayı Engelle
-        if (isTrackerCompass(event.getItemDrop().getItemStack()) && plugin.trackers.containsKey(event.getPlayer().getUniqueId())) {
+        if (plugin.isTrackerCompass(event.getItemDrop().getItemStack()) && plugin.trackers.containsKey(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(ChatColor.RED + "Takip sırasında özel pusulayı yere atamazsın!");
+            event.getPlayer().sendMessage(plugin.getLangMsg("cannot-drop"));
             event.getPlayer().playSound(event.getPlayer().getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
         }
     }
@@ -56,8 +42,7 @@ public class GameListener implements Listener {
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
         if (UniversalTracker.GLOBAL_AUTO_COMPASS && plugin.trackers.containsKey(event.getEntity().getUniqueId())) {
-            // Sadece bizim pusulaları koru
-            event.getDrops().removeIf(this::isTrackerCompass);
+            event.getDrops().removeIf(item -> plugin.isTrackerCompass(item));
         }
     }
 
@@ -65,46 +50,39 @@ public class GameListener implements Listener {
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
         if (UniversalTracker.GLOBAL_AUTO_COMPASS && plugin.trackers.containsKey(player.getUniqueId())) {
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    plugin.giveCompass(player);
-                }
-            }.runTaskLater(plugin, 1L);
+            new BukkitRunnable() { @Override public void run() { plugin.giveCompass(player); } }.runTaskLater(plugin, 1L);
         }
     }
 
     @EventHandler public void onPlayerPortal(PlayerPortalEvent event) { plugin.lastPortalLocations.put(event.getPlayer().getUniqueId(), event.getFrom()); }
-    @EventHandler public void onPlayerQuit(PlayerQuitEvent event) { plugin.lastPortalLocations.put(event.getPlayer().getUniqueId(), event.getPlayer().getLocation()); }
-    @EventHandler public void onWorldChange(PlayerChangedWorldEvent event) {}
+    @EventHandler public void onPlayerQuit(PlayerQuitEvent event) { }
 
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         ItemStack item = event.getItem();
-
-        // ARTIK SADECE "ÖZEL PUSULA" İSE ÇALIŞIR
-        if (!isTrackerCompass(item)) return;
+        if (!plugin.isTrackerCompass(item)) return;
 
         if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             event.setCancelled(true);
             if (isSpamming(player)) return;
-
             openTrackerGUI(player, 1);
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1f);
-        }
-        else if (event.getAction() == Action.LEFT_CLICK_AIR || event.getAction() == Action.LEFT_CLICK_BLOCK) {
+        } else if (event.getAction() == Action.LEFT_CLICK_AIR || event.getAction() == Action.LEFT_CLICK_BLOCK) {
             showTargetInfo(player);
         }
     }
 
-    // --- MENÜ YÖNETİMİ (Kodun geri kalanı aynı) ---
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         String title = event.getView().getTitle();
         if (title == null) return;
         
-        if (title.startsWith(ChatColor.DARK_BLUE + "Hedef Seçimi")) {
+        String menuTitle = plugin.getLangMsg("gui.menu-title");
+        // Başlığın renk kodlarını temizleyerek kontrol ediyoruz (Sorun olmasın diye)
+        String settingsTitle = ChatColor.stripColor(plugin.getLangMsg("gui.settings"));
+
+        if (title.startsWith(menuTitle)) {
             event.setCancelled(true);
             if (event.getCurrentItem() == null) return;
             
@@ -118,19 +96,24 @@ public class GameListener implements Listener {
             switch (clicked.getType()) {
                 case BARRIER:
                     plugin.stopTracking(player);
-                    player.sendMessage(ChatColor.RED + "Takip durduruldu.");
+                    player.sendMessage(plugin.getLangMsg("tracking-stopped"));
                     player.closeInventory();
                     break;
                 case COMPARATOR:
+                    if (!player.hasPermission("universaltracker.admin")) {
+                        player.sendMessage(plugin.getLangMsg("no-permission"));
+                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+                        return;
+                    }
                     openSettingsGUI(player);
                     break;
                 case SUNFLOWER:
                     openTrackerGUI(player, page);
-                    player.sendMessage(ChatColor.GREEN + "Liste yenilendi.");
+                    player.sendMessage(plugin.getLangMsg("list-refreshed"));
                     break;
                 case ARROW:
-                    if (clicked.getItemMeta().getDisplayName().contains("Sonraki")) openTrackerGUI(player, page + 1);
-                    else if (clicked.getItemMeta().getDisplayName().contains("Önceki")) openTrackerGUI(player, page - 1);
+                    if (clicked.getItemMeta().getDisplayName().contains("»")) openTrackerGUI(player, page + 1);
+                    else if (clicked.getItemMeta().getDisplayName().contains("«")) openTrackerGUI(player, page - 1);
                     break;
                 case PLAYER_HEAD:
                     SkullMeta meta = (SkullMeta) clicked.getItemMeta();
@@ -138,7 +121,7 @@ public class GameListener implements Listener {
                         Player target = meta.getOwningPlayer().getPlayer();
                         if (target != null) {
                             plugin.trackPlayer(player, target);
-                            player.sendMessage(ChatColor.GREEN + "Hedef: " + ChatColor.YELLOW + target.getName());
+                            player.sendMessage(plugin.getLangMsg("target-set") + target.getName());
                             player.playSound(player.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
                             player.closeInventory();
                         }
@@ -146,31 +129,30 @@ public class GameListener implements Listener {
                     break;
             }
         }
-        else if (title.equals(ChatColor.DARK_RED + "Yönetici Ayarları")) {
+        else if (ChatColor.stripColor(title).contains(settingsTitle)) { // AYARLAR MENÜSÜ
             event.setCancelled(true);
             if (event.getCurrentItem() == null) return;
             Player player = (Player) event.getWhoClicked();
             
-            if (!player.isOp() && !player.hasPermission("universaltracker.admin")) {
-                player.sendMessage(ChatColor.RED + "Yetkiniz yok!");
-                return;
-            }
-            
-            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1f);
-
             if (event.getCurrentItem().getType() == Material.ARROW) {
                 openTrackerGUI(player, 1);
                 return;
             }
-            
             if (event.getSlot() == 2) {
                 UniversalTracker.GLOBAL_PARTICLES = !UniversalTracker.GLOBAL_PARTICLES;
-                Bukkit.broadcastMessage(ChatColor.GOLD + "[Tracker] " + ChatColor.YELLOW + "Partiküller: " + (UniversalTracker.GLOBAL_PARTICLES ? "AÇIK" : "KAPALI"));
-                openSettingsGUI(player);
-            } else if (event.getSlot() == 6) {
+                openSettingsGUI(player); // Ekranı yenile
+            } 
+            else if (event.getSlot() == 4) { // DİL DEĞİŞTİRME BUTONU (Kitap)
+                String current = plugin.getCurrentLanguage();
+                String newLang = current.equals("en") ? "tr" : "en";
+                
+                plugin.setLanguage(newLang); // Dili değiştir ve kaydet
+                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+                openSettingsGUI(player); // Menüyü yeni dille tekrar aç
+            }
+            else if (event.getSlot() == 6) {
                 UniversalTracker.GLOBAL_AUTO_COMPASS = !UniversalTracker.GLOBAL_AUTO_COMPASS;
-                Bukkit.broadcastMessage(ChatColor.GOLD + "[Tracker] " + ChatColor.YELLOW + "Oto-Pusula: " + (UniversalTracker.GLOBAL_AUTO_COMPASS ? "AÇIK" : "KAPALI"));
-                openSettingsGUI(player);
+                openSettingsGUI(player); // Ekranı yenile
             }
         }
     }
@@ -178,23 +160,26 @@ public class GameListener implements Listener {
     private void showTargetInfo(Player player) {
         UUID targetUUID = plugin.trackers.get(player.getUniqueId());
         if (targetUUID == null) {
-            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(ChatColor.GRAY + "Kimseyi takip etmiyorsun."));
+            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(plugin.getLangMsg("actionbar-no-target")));
             return;
         }
-        
         Player target = Bukkit.getPlayer(targetUUID);
         if (target != null && target.isOnline()) {
-            String boyut = switch (target.getWorld().getEnvironment()) {
-                case NORMAL -> "Dünya";
-                case NETHER -> ChatColor.RED + "Nether";
-                case THE_END -> ChatColor.DARK_PURPLE + "End";
-                default -> "?";
+            String dimensionName = switch (target.getWorld().getEnvironment()) {
+                case NORMAL -> "Overworld";
+                case NETHER -> "Nether";
+                case THE_END -> "The End";
+                default -> "Unknown";
             };
-            String msg = ChatColor.GOLD + "Hedef: " + ChatColor.YELLOW + target.getName() + ChatColor.GRAY + " | " + ChatColor.WHITE + boyut;
+            
+            String msg = plugin.getLangMsg("actionbar-target-found")
+                    .replace("%player%", target.getName())
+                    .replace("%dimension%", dimensionName);
+
             player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(msg));
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1f);
         } else {
-            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(ChatColor.RED + "Hedef Çevrimdışı!"));
+            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(plugin.getLangMsg("actionbar-offline")));
         }
     }
 
@@ -207,7 +192,8 @@ public class GameListener implements Listener {
     }
 
     private void openTrackerGUI(Player player, int page) {
-        Inventory gui = Bukkit.createInventory(null, 54, ChatColor.DARK_BLUE + "Hedef Seçimi #" + page);
+        String menuTitle = plugin.getLangMsg("gui.menu-title");
+        Inventory gui = Bukkit.createInventory(null, 54, menuTitle + " #" + page);
         List<Player> validTargets = new ArrayList<>();
         
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -226,39 +212,48 @@ public class GameListener implements Listener {
             if (meta != null) {
                 meta.setOwningPlayer(target);
                 meta.setDisplayName(ChatColor.YELLOW + target.getName());
-                meta.setLore(Collections.singletonList(ChatColor.GREEN + "Takip Et"));
+                meta.setLore(Collections.singletonList(plugin.getLangMsg("gui.track-lore")));
                 head.setItemMeta(meta);
             }
             gui.addItem(head);
         }
 
-        gui.setItem(45, createBtn(Material.BARRIER, ChatColor.RED + "Takibi Bırak"));
-        gui.setItem(49, createBtn(Material.SUNFLOWER, ChatColor.AQUA + "Listeyi Yenile"));
-        gui.setItem(53, createBtn(Material.COMPARATOR, ChatColor.GOLD + "Ayarlar"));
+        gui.setItem(45, createBtn(Material.BARRIER, plugin.getLangMsg("gui.stop-tracking")));
+        gui.setItem(49, createBtn(Material.SUNFLOWER, plugin.getLangMsg("gui.refresh")));
+        gui.setItem(53, createBtn(Material.COMPARATOR, plugin.getLangMsg("gui.settings")));
 
-        if (page > 1) gui.setItem(48, createBtn(Material.ARROW, ChatColor.YELLOW + "« Önceki"));
-        if (validTargets.size() > endIndex) gui.setItem(50, createBtn(Material.ARROW, ChatColor.YELLOW + "Sonraki »"));
+        if (page > 1) gui.setItem(48, createBtn(Material.ARROW, plugin.getLangMsg("gui.prev-page")));
+        if (validTargets.size() > endIndex) gui.setItem(50, createBtn(Material.ARROW, plugin.getLangMsg("gui.next-page")));
 
         player.openInventory(gui);
     }
 
     private void openSettingsGUI(Player player) {
-        Inventory gui = Bukkit.createInventory(null, 9, ChatColor.DARK_RED + "Yönetici Ayarları");
+        // Başlığı dilden çekiyoruz
+        Inventory gui = Bukkit.createInventory(null, 9, ChatColor.DARK_RED + ChatColor.stripColor(plugin.getLangMsg("gui.settings")));
         
-        gui.setItem(2, createBtn(UniversalTracker.GLOBAL_PARTICLES ? Material.LIME_WOOL : Material.RED_WOOL, 
-                ChatColor.WHITE + "Partiküller: " + (UniversalTracker.GLOBAL_PARTICLES ? ChatColor.GREEN + "AÇIK" : ChatColor.RED + "KAPALI")));
-        
-        gui.setItem(6, createBtn(UniversalTracker.GLOBAL_AUTO_COMPASS ? Material.LIME_WOOL : Material.RED_WOOL, 
-                ChatColor.WHITE + "Oto-Pusula: " + (UniversalTracker.GLOBAL_AUTO_COMPASS ? ChatColor.GREEN + "AÇIK" : ChatColor.RED + "KAPALI")));
+        String pStatus = UniversalTracker.GLOBAL_PARTICLES ? plugin.getLangMsg("settings.particles-on") : plugin.getLangMsg("settings.particles-off");
+        String aStatus = UniversalTracker.GLOBAL_AUTO_COMPASS ? plugin.getLangMsg("settings.autocompass-on") : plugin.getLangMsg("settings.autocompass-off");
 
-        gui.setItem(8, createBtn(Material.ARROW, ChatColor.YELLOW + "« Geri Dön"));
+        // 1. Partikül Butonu
+        gui.setItem(2, createBtn(UniversalTracker.GLOBAL_PARTICLES ? Material.LIME_WOOL : Material.RED_WOOL, 
+                plugin.getLangMsg("settings.particles-title") + pStatus));
+        
+        // 2. YENİ: DİL DEĞİŞTİRME BUTONU (ORTADA)
+        gui.setItem(4, createBtn(Material.BOOK, plugin.getLangMsg("settings.language-title") + plugin.getLangMsg("settings.language-name")));
+        
+        // 3. Oto Pusula Butonu
+        gui.setItem(6, createBtn(UniversalTracker.GLOBAL_AUTO_COMPASS ? Material.LIME_WOOL : Material.RED_WOOL, 
+                plugin.getLangMsg("settings.autocompass-title") + aStatus));
+
+        gui.setItem(8, createBtn(Material.ARROW, plugin.getLangMsg("gui.back")));
         player.openInventory(gui);
     }
 
     private ItemStack createBtn(Material mat, String name) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(name);
+        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
         item.setItemMeta(meta);
         return item;
     }
